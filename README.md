@@ -7,6 +7,10 @@ Burning the NFT redeems it for the physical prize.
 Built for **MagicBlock Solana Blitz v10 (Entertainment Finance)** by [soft.law](https://soft.law) / [Elote](https://www.elote.baby).
 **Devnet only: a demo with no real bottles shipped.**
 
+Since December this program is also the draw behind [Elote](https://www.elote.baby/app), entered in the Superteam × CoinGecko
+"Long Tail" hackathon: the fair's gacha and its multiplier tables are machines of this program, and an exchange desk
+(`elote_canje`, a separate program) sells or exchanges their prizes at CoinGecko's price. [What changed since Blitz](#since-blitz-v10).
+
 ## What makes it different
 
 - **The odds are the live stock, frozen at payment.** Each tier's weight is the number of bottles still in the
@@ -60,6 +64,13 @@ needs no permission: anyone, including a crank, can mint a fulfilled Pull, and t
 | `settle_and_claim`, signed by the session key, fee 0 | ER | [354omMWo…](https://explorer.solana.com/tx/354omMWok1SMakoapqmTWimo3ri1LVsPPxdUPcSTUuntW1WWDr6YR61gmjd8JSsAhQhJ5vRJga7MQwsYbumVyBGz?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app%2F) |
 | commit + undelegate + 3 × `claim_action` → Añejo #1, Blanco #1, Blanco #2; back on base 2.4 s later | base | [3LccoTha…](https://explorer.solana.com/tx/3LccoThahZB8onrrKNcpb1civzApJJLCHd1JgykBBb72rDJk3iypezdbhrdC3FJpEa3KGxy8Kw5fwYCAjfGcrQh3?cluster=devnet) |
 
+### Proof: a pull through the rollup after the 15 Dec upgrade
+
+On fair machine 8 (5 test USDC, Elote's shared test USDC), a throwaway wallet: session key + escrow + `buy_pull(USDC, 1)` + `delegate_pull`
+([5rKznUWg…](https://explorer.solana.com/tx/5rKznUWgj2R4wwtm4i96MDKLcMubigCSvLnydcLn8Y9Z9JyyZnSEg6TL9cz3P7sUBXgG8Dm1b61Xy88NLLRPFWmt?cluster=devnet)),
+`spin` and `settle_and_claim` in the ER signed by the session key, the voucher claimed on base, then sold at Elote's desk
+([5c6moag4…](https://explorer.solana.com/tx/5c6moag4yR6VGQqgicRSNfxZSiDd9yTNE2F88CvBcGHsS2qZbDqF2VAW6Xk3wFmHdNGFtdSmchNAaYP7i1LRY3cN?cluster=devnet)).
+
 ### Proof: a pull from the live screen (27 Nov)
 
 On [www.elote.baby/app/barriles](https://www.elote.baby/app/barriles), a wallet bought one barrel in SOL
@@ -69,6 +80,17 @@ spun in the ER and claimed Añejo #2
 about 30 seconds end to end. Demo video: [watch it](https://gateway.pinata.cloud/ipfs/bafybeicyyjhv3n4u4s7pzh2l253tu26zqhrbmc34eoyyxngubm75rmi6ri) (also in `docs/demo.mp4`).
 
 The scripts append every devnet run (step, signature, CU, timing) to `runs/devnet.jsonl`, which git ignores.
+
+## Since Blitz v10
+
+- **15 Dec 2026: one guard, and a v3 build.** `set_er_validator` is refused while a machine is `Open` (`WrongMachineState`), so
+  the authority cannot move an open machine's draws to another validator. It does not bind a pull that is paid and not yet
+  delegated. Test: `er_validator_is_fixed_while_the_machine_is_open`. Devnet no longer accepts new sBPF v0 programs, so the
+  upgrade is built with `--arch v3`; before sending it, a v3 copy under a throwaway program id was played through the rollup
+  (session key, pack of 3, `settle_and_claim`) and upgraded once, and the devnet-as, -us and -eu validators ran the new
+  binary within seconds. Account layouts did not change.
+- **Elote's machines.** Machines 8, 9 and 10 (5, 15 and 50 test USDC, six value vouchers each) and 11 (bottles and token
+  vouchers, 15 test USDC) run on this program with one shared test USDC; their vouchers are settled by Elote's exchange desk.
 
 ## Repository layout
 
@@ -87,12 +109,13 @@ The scripts append every devnet run (step, signature, CU, timing) to `runs/devne
 
 ## Build and test
 
-Toolchain: solana-cli 3.1.10 (platform-tools v1.52), anchor-lang 1.0.2, ephemeral-rollups-sdk 0.18.0 (`anchor`, `vrf`),
+Toolchain: solana-cli 3.1.10 (platform-tools v1.52; the devnet v3 build was made with solana-cli 4.1.2, platform-tools v1.54), anchor-lang 1.0.2, ephemeral-rollups-sdk 0.18.0 (`anchor`, `vrf`),
 session-keys 3.1.1, magicsvm 0.3.0, bun and @solana/kit 8.6 (Codama client).
 
 ```bash
-cargo build-sbf                                # target/deploy/tequila_gacha.so
-cargo +1.89.0 test -p tequila_gacha --lib      # draw logic unit tests (10)
+cargo build-sbf                                # target/deploy/tequila_gacha.so (sBPF v0, what the tests load)
+cargo build-sbf --arch v3 --tools-version v1.54   # what devnet runs
+cargo +1.89.0 test -p tequila_gacha --lib      # draw logic unit tests (11)
 cd tests-magicsvm-rs && cargo +stable test     # MagicSVM suite (72): ER lifecycle, VRF callbacks, sessions, packs, actions
 bun install && bun scripts/codama.ts           # regenerate clients/js/src/generated from idl/
 ```
